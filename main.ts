@@ -4,8 +4,11 @@ const inputDir = process.env.MAKEFUN_INPUT_DIR || "/input";
 const outputDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
 const name = fs.readdirSync(inputDir)[0];
 const data = fs.readFileSync(inputDir + "/" + name);
-const newline = Buffer.from([10]);
-const kept = [];
+// The answer is never longer than the input plus one LF for a final
+// line that lacks one, so one preallocated buffer holds it: kept lines
+// are copied straight in, with no per-line chunk list to concatenate.
+const out = Buffer.allocUnsafe(data.length + 1);
+let written = 0;
 
 let start = 0;
 while (start < data.length) {
@@ -20,7 +23,9 @@ while (start < data.length) {
     try {
       const value = JSON.parse(line.toString("utf8"));
       if (value !== null && typeof value === "object" && !Array.isArray(value)) {
-        kept.push(line, newline);
+        data.copy(out, written, start, end);
+        written += end - start;
+        out[written++] = 10;
       }
     } catch {
       // Malformed JSON: drop the line.
@@ -29,4 +34,4 @@ while (start < data.length) {
   start = end + 1;
 }
 
-fs.writeFileSync(outputDir + "/" + name.replace(/\.in$/, ".out"), Buffer.concat(kept));
+fs.writeFileSync(outputDir + "/" + name.replace(/\.in$/, ".out"), out.subarray(0, written));
